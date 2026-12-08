@@ -1,0 +1,1400 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gêmeo Digital DFU — Spirax Sarco</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .font-mono-tech { font-family: 'JetBrains Mono', monospace; }
+        @keyframes flowAnim {
+            to { stroke-dashoffset: -24; }
+        }
+        .pipe-flow {
+            stroke-dasharray: 8 4;
+            animation: flowAnim 0.8s linear infinite;
+        }
+        .valve-hotspot {
+            cursor: pointer;
+            transition: transform 0.2s ease, filter 0.2s ease;
+        }
+        .valve-hotspot:hover {
+            filter: brightness(1.25);
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
+
+    <!-- Cabeçalho Compacto -->
+    <header class="bg-slate-900/95 border-b border-slate-800 px-4 py-3 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-lg bg-blue-600 flex items-center justify-center font-extrabold text-white shadow">
+                    SS
+                </div>
+                <div>
+                    <h1 class="text-sm sm:text-base font-bold text-white leading-tight">
+                        DFU — Distribuidor de Fluxo Universal
+                    </h1>
+                    <p class="text-[11px] text-slate-400">Spirax Sarco • Visão 3D + Diagrama P&amp;ID + Simulador de Falhas</p>
+                </div>
+            </div>
+
+            <!-- Modos de Operação -->
+            <div class="flex flex-wrap items-center gap-1.5">
+                <button id="btn-mode-normal" onclick="setMode('normal')" class="mode-btn px-3 py-1.5 rounded-lg text-xs font-medium border bg-blue-600 border-blue-500 text-white shadow transition">
+                    1. Operação Normal
+                </button>
+                <button id="btn-mode-flood_test" onclick="setMode('flood_test')" class="mode-btn px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-700 bg-slate-800/80 hover:bg-slate-800 text-slate-300 transition">
+                    2. Teste Alagamento
+                </button>
+                <button id="btn-mode-leak_test" onclick="setMode('leak_test')" class="mode-btn px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-700 bg-slate-800/80 hover:bg-slate-800 text-slate-300 transition">
+                    3. Teste Vazamento
+                </button>
+                <button id="btn-mode-maintenance" onclick="setMode('maintenance')" class="mode-btn px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-700 bg-slate-800/80 hover:bg-slate-800 text-slate-300 transition">
+                    4. Bloqueio Manutenção
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="max-w-7xl w-full mx-auto px-4 py-4 flex-1 flex flex-col gap-4">
+
+        <!-- Banner de Status -->
+        <div id="globalStatusBanner" class="flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-emerald-950/60 border border-emerald-700/60 text-emerald-300 text-xs font-semibold">
+            <div class="flex items-center gap-2">
+                <span id="globalStatusDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span id="globalStatusText">MODO 1: OPERAÇÃO NORMAL</span>
+            </div>
+            <span class="text-[11px] text-slate-400 hidden sm:inline">Clique nos volantes (3D ou Diagrama) para acionar</span>
+        </div>
+
+        <!-- Grid Lado a Lado: Modelagem 3D + Diagrama P&ID -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+
+            <!-- CARD A: MODELAGEM 3D INTERATIVA -->
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between shadow-xl">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <div>
+                        <h2 class="text-sm font-bold text-white flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-blue-500"></span>
+                            Instalação Real 3D (DFU)
+                        </h2>
+                        <p class="text-[11px] text-slate-400">Arraste p/ girar • Scroll p/ zoom • Clique nos volantes</p>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        <button onclick="setCameraPreset('dfu')" class="px-2 py-1 rounded bg-blue-600/20 hover:bg-blue-600/40 text-blue-300 border border-blue-500/40 text-[10px] font-semibold">
+                            Zoom DFU
+                        </button>
+                        <button onclick="setCameraPreset('plant')" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[10px] font-semibold">
+                            Visão Geral
+                        </button>
+                        <button onclick="setCameraPreset('side')" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[10px] font-semibold">
+                            Lateral
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Container Canvas 3D -->
+                <div id="canvas3d-wrapper" class="relative w-full h-[380px] sm:h-[430px] bg-slate-950 rounded-xl border border-slate-800/90 overflow-hidden select-none">
+                    <!-- Guia de Acionamento 3D -->
+                    <div id="actionGuide3D" class="absolute top-2.5 left-2.5 right-2.5 pointer-events-none flex flex-wrap gap-1.5 z-10"></div>
+
+                    <!-- Controles Rápidos de Zoom e Pan -->
+                    <div class="absolute right-2.5 top-1/2 -translate-y-1/2 z-10 flex flex-col gap-1 bg-slate-950/85 p-1 rounded-lg border border-slate-800">
+                        <button onclick="zoomCamera(-1.3)" title="Aproximar" class="w-7 h-7 rounded bg-slate-800 hover:bg-blue-600 text-white font-bold text-xs">+</button>
+                        <button onclick="zoomCamera(1.3)" title="Afastar" class="w-7 h-7 rounded bg-slate-800 hover:bg-blue-600 text-white font-bold text-xs">−</button>
+                        <div class="h-px bg-slate-800 my-0.5"></div>
+                        <button onclick="panCamera(0, 0.45)" title="Mover Cima" class="w-7 h-6 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px]">▲</button>
+                        <div class="flex gap-1">
+                            <button onclick="panCamera(-0.45, 0)" title="Mover Esquerda" class="w-3.5 h-6 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[9px]">◀</button>
+                            <button onclick="panCamera(0.45, 0)" title="Mover Direita" class="w-3.5 h-6 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[9px]">▶</button>
+                        </div>
+                        <button onclick="panCamera(0, -0.45)" title="Mover Baixo" class="w-7 h-6 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px]">▼</button>
+                    </div>
+
+                    <!-- Legenda Inferior 3D -->
+                    <div class="absolute bottom-2 left-2.5 right-2.5 pointer-events-none flex items-center justify-between text-[10px] text-slate-300 bg-slate-950/85 px-2.5 py-1 rounded-lg border border-slate-800">
+                        <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-blue-500"></span> Azul (Sup): Bloqueios</span>
+                        <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-red-500"></span> Vermelho (Inf): Drenos</span>
+                        <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span> Destaque = Acionar</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CARD B: DIAGRAMA ESQUEMÁTICO P&ID INTERATIVO -->
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between shadow-xl">
+                <div class="flex items-center justify-between mb-2">
+                    <div>
+                        <h2 class="text-sm font-bold text-white flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+                            Diagrama Esquemático (P&amp;ID)
+                        </h2>
+                        <p class="text-[11px] text-slate-400">Sincronizado em tempo real com o modelo 3D</p>
+                    </div>
+                    <span class="text-[10px] font-mono-tech px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">DN15 / DN20</span>
+                </div>
+
+                <!-- SVG P&ID -->
+                <div class="w-full h-[380px] sm:h-[430px] bg-slate-950 rounded-xl border border-slate-800/90 flex items-center justify-center p-2">
+                    <svg viewBox="0 0 680 350" class="w-full h-full max-h-[410px]">
+                        <defs>
+                            <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+                                <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#1e293b" stroke-width="0.6"/>
+                            </pattern>
+                        </defs>
+                        <rect width="680" height="350" fill="url(#grid)" rx="12"/>
+
+                        <!-- Rótulos das Extremidades -->
+                        <text x="20" y="95" fill="#94a3b8" font-size="11" font-weight="bold">COLETA DE</text>
+                        <text x="20" y="110" fill="#94a3b8" font-size="11" font-weight="bold">CONDENSADO</text>
+                        <text x="585" y="95" fill="#94a3b8" font-size="11" font-weight="bold">LINHA DE</text>
+                        <text x="585" y="110" fill="#94a3b8" font-size="11" font-weight="bold">RETORNO</text>
+
+                        <!-- Tubulação Base (Cinza) -->
+                        <line x1="25" y1="125" x2="655" y2="125" stroke="#334155" stroke-width="8" stroke-linecap="round"/>
+                        <line x1="125" y1="125" x2="125" y2="310" stroke="#334155" stroke-width="7" stroke-linecap="round"/>
+                        <line x1="455" y1="125" x2="455" y2="290" stroke="#334155" stroke-width="7" stroke-linecap="round"/>
+
+                        <!-- Tubulação Ativa (Fluxo Animado) -->
+                        <line id="flow-inlet" x1="25" y1="125" x2="195" y2="125" stroke="#38bdf8" stroke-width="5" stroke-linecap="round" class="pipe-flow"/>
+                        <line id="flow-drain-up" x1="125" y1="125" x2="125" y2="310" stroke="transparent" stroke-width="4" stroke-linecap="round"/>
+                        <line id="flow-pre-trap" x1="195" y1="125" x2="310" y2="125" stroke="#38bdf8" stroke-width="5" stroke-linecap="round" class="pipe-flow"/>
+                        <line id="flow-post-trap" x1="350" y1="125" x2="515" y2="125" stroke="#38bdf8" stroke-width="5" stroke-linecap="round" class="pipe-flow"/>
+                        <line id="flow-outlet" x1="515" y1="125" x2="655" y2="125" stroke="#38bdf8" stroke-width="5" stroke-linecap="round" class="pipe-flow"/>
+                        <line id="flow-drain-down" x1="455" y1="125" x2="455" y2="290" stroke="transparent" stroke-width="4" stroke-linecap="round"/>
+
+                        <!-- Plumas de Descarga Atmosférica -->
+                        <g id="plume-up" opacity="0">
+                            <circle cx="125" cy="322" r="5" fill="#38bdf8" opacity="0.8"/>
+                            <circle cx="116" cy="332" r="4" fill="#38bdf8" opacity="0.5"/>
+                            <circle cx="134" cy="334" r="4" fill="#38bdf8" opacity="0.5"/>
+                        </g>
+                        <g id="plume-down" opacity="0">
+                            <circle cx="455" cy="302" r="5" fill="#38bdf8" opacity="0.8"/>
+                            <circle cx="446" cy="312" r="4" fill="#38bdf8" opacity="0.5"/>
+                            <circle cx="464" cy="314" r="4" fill="#38bdf8" opacity="0.5"/>
+                        </g>
+
+                        <!-- VÁLVULA 1: BLOQUEIO À MONTANTE (AZUL) -->
+                        <g onclick="toggleValve('blockUp')" class="valve-hotspot" transform="translate(195, 125)">
+                            <polygon points="-22,-13 0,0 -22,13" fill="#1e293b" stroke="#60a5fa" stroke-width="2.5"/>
+                            <polygon points="22,-13 0,0 22,13" fill="#1e293b" stroke="#60a5fa" stroke-width="2.5"/>
+                            <line x1="0" y1="0" x2="0" y2="-32" stroke="#94a3b8" stroke-width="3"/>
+                            <g id="wheel-blockUp" transform="translate(0, -34)">
+                                <rect x="-18" y="-4" width="36" height="8" rx="4" fill="#2563eb" stroke="#93c5fd" stroke-width="1.5"/>
+                            </g>
+                            <text x="0" y="-52" text-anchor="middle" fill="#93c5fd" font-size="10" font-weight="bold">Bloqueio Montante</text>
+                            <text id="status-txt-blockUp" x="0" y="28" text-anchor="middle" fill="#10b981" font-size="9" font-weight="bold">● ABERTA</text>
+                        </g>
+
+                        <!-- PURGADOR SÉRIE U -->
+                        <g transform="translate(330, 125)">
+                            <circle id="trap-status-ring" cx="0" cy="0" r="24" fill="#0f172a" stroke="#10b981" stroke-width="3"/>
+                            <path d="M -15 15 A 21 21 0 0 0 15 -15 Z" fill="#e2e8f0"/>
+                            <text x="0" y="-34" text-anchor="middle" fill="#f8fafc" font-size="10" font-weight="bold">Purgador Série U</text>
+                            <text id="trap-sublabel" x="0" y="38" text-anchor="middle" fill="#10b981" font-size="9" font-weight="bold">CICLANDO OK</text>
+                        </g>
+
+                        <!-- VÁLVULA 2: BLOQUEIO À JUSANTE (AZUL) -->
+                        <g onclick="toggleValve('blockDown')" class="valve-hotspot" transform="translate(515, 125)">
+                            <polygon points="-22,-13 0,0 -22,13" fill="#1e293b" stroke="#60a5fa" stroke-width="2.5"/>
+                            <polygon points="22,-13 0,0 22,13" fill="#1e293b" stroke="#60a5fa" stroke-width="2.5"/>
+                            <line x1="0" y1="0" x2="0" y2="-32" stroke="#94a3b8" stroke-width="3"/>
+                            <g id="wheel-blockDown" transform="translate(0, -34)">
+                                <rect x="-18" y="-4" width="36" height="8" rx="4" fill="#2563eb" stroke="#93c5fd" stroke-width="1.5"/>
+                            </g>
+                            <text x="0" y="-52" text-anchor="middle" fill="#93c5fd" font-size="10" font-weight="bold">Bloqueio Jusante</text>
+                            <text id="status-txt-blockDown" x="0" y="28" text-anchor="middle" fill="#10b981" font-size="9" font-weight="bold">● ABERTA</text>
+                        </g>
+
+                        <!-- VÁLVULA 3: DRENO À MONTANTE (VERMELHO) -->
+                        <g onclick="toggleValve('drainUp')" class="valve-hotspot" transform="translate(125, 225)">
+                            <polygon points="-13,-20 0,0 13,-20" fill="#1e293b" stroke="#f87171" stroke-width="2.5"/>
+                            <polygon points="-13,20 0,0 13,20" fill="#1e293b" stroke="#f87171" stroke-width="2.5"/>
+                            <line x1="0" y1="0" x2="-30" y2="0" stroke="#94a3b8" stroke-width="3"/>
+                            <g id="wheel-drainUp" transform="translate(-28, 0)">
+                                <rect x="-4" y="-16" width="8" height="32" rx="4" fill="#dc2626" stroke="#fca5a5" stroke-width="1.5"/>
+                            </g>
+                            <text x="-42" y="-6" text-anchor="end" fill="#fca5a5" font-size="10" font-weight="bold">Dreno Montante</text>
+                            <text id="status-txt-drainUp" x="-42" y="8" text-anchor="end" fill="#ef4444" font-size="9" font-weight="bold">● FECHADA</text>
+                        </g>
+
+                        <!-- VÁLVULA 4: DRENO À JUSANTE (VERMELHO) -->
+                        <g onclick="toggleValve('drainDown')" class="valve-hotspot" transform="translate(455, 215)">
+                            <polygon points="-13,-20 0,0 13,-20" fill="#1e293b" stroke="#f87171" stroke-width="2.5"/>
+                            <polygon points="-13,20 0,0 13,20" fill="#1e293b" stroke="#f87171" stroke-width="2.5"/>
+                            <line x1="0" y1="0" x2="-30" y2="0" stroke="#94a3b8" stroke-width="3"/>
+                            <g id="wheel-drainDown" transform="translate(-28, 0)">
+                                <rect x="-4" y="-16" width="8" height="32" rx="4" fill="#dc2626" stroke="#fca5a5" stroke-width="1.5"/>
+                            </g>
+                            <text x="-42" y="-6" text-anchor="end" fill="#fca5a5" font-size="10" font-weight="bold">Dreno Jusante</text>
+                            <text id="status-txt-drainDown" x="-42" y="8" text-anchor="end" fill="#ef4444" font-size="9" font-weight="bold">● FECHADA</text>
+                        </g>
+
+                        <!-- Indicador de Vazamento na Gaxeta -->
+                        <g id="gasket-leak-fx" opacity="0">
+                            <circle cx="195" cy="95" r="16" fill="#f43f5e" opacity="0.35">
+                                <animate attributeName="r" values="10;20;10" dur="1.1s" repeatCount="indefinite"/>
+                                <animate attributeName="opacity" values="0.6;0.1;0.6" dur="1.1s" repeatCount="indefinite"/>
+                            </circle>
+                            <path d="M 195 92 Q 180 72 175 55 M 195 92 Q 210 72 215 55 M 195 92 L 195 50" stroke="#fb7185" stroke-width="2.5" stroke-dasharray="4 3" fill="none">
+                                <animate attributeName="stroke-dashoffset" from="14" to="0" dur="0.5s" repeatCount="indefinite"/>
+                            </path>
+                            <rect x="122" y="24" width="146" height="20" rx="5" fill="#be123c" stroke="#fda4af" stroke-width="1"/>
+                            <text x="195" y="38" text-anchor="middle" fill="#ffffff" font-size="9.5" font-weight="bold">⚠ VAZAMENTO GAXETA</text>
+                        </g>
+                    </svg>
+                </div>
+            </div>
+        </div>
+
+        <!-- Seção Inferior: Simulador de Falhas -->
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-xl">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div>
+                    <h2 class="text-sm font-bold text-rose-400 flex items-center gap-1.5">
+                        <span>⚠</span> Simulador de Falhas
+                    </h2>
+                    <p id="diagText" class="text-xs text-slate-300 mt-0.5">
+                        Nenhuma falha ativa. Válvulas tipo pistão e purgador Série U operando normalmente.
+                    </p>
+                </div>
+                <button onclick="injectFault('none')" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-950 text-emerald-300 border border-emerald-700/60 hover:bg-emerald-900 transition">
+                    Normalizar Tudo
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                <button id="fault-btn-trap_closed" onclick="injectFault('trap_closed')" class="fault-btn text-left p-3 rounded-lg bg-slate-950 border border-slate-800 hover:border-amber-500/60 transition">
+                    <div class="text-xs font-bold text-amber-400">1. Purgador Travado Fechado</div>
+                    <div class="text-[11px] text-slate-400 mt-1">Alagamento e retenção de condensado a montante.</div>
+                </button>
+
+                <button id="fault-btn-trap_open" onclick="injectFault('trap_open')" class="fault-btn text-left p-3 rounded-lg bg-slate-950 border border-slate-800 hover:border-rose-500/60 transition">
+                    <div class="text-xs font-bold text-rose-400">2. Purgador Travado Aberto</div>
+                    <div class="text-[11px] text-slate-400 mt-1">Passagem direta de vapor vivo para o retorno.</div>
+                </button>
+
+                <button id="fault-btn-gasket_leak" onclick="injectFault('gasket_leak')" class="fault-btn text-left p-3 rounded-lg bg-slate-950 border border-slate-800 hover:border-rose-500/60 transition">
+                    <div class="text-xs font-bold text-rose-400">3. Desgaste na Gaxeta</div>
+                    <div class="text-[11px] text-slate-400 mt-1">Vazamento externo pelo castelo do pistão montante.</div>
+                </button>
+
+                <button id="fault-btn-drain_forgotten" onclick="injectFault('drain_forgotten')" class="fault-btn text-left p-3 rounded-lg bg-slate-950 border border-slate-800 hover:border-amber-500/60 transition">
+                    <div class="text-xs font-bold text-amber-400">4. Dreno Esquecido Aberto</div>
+                    <div class="text-[11px] text-slate-400 mt-1">Descarga atmosférica contínua pelo dreno jusante.</div>
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // ================= ESTADO GLOBAL =================
+        const state = {
+            valves: {
+                blockUp: true,
+                blockDown: true,
+                drainUp: false,
+                drainDown: false
+            },
+            fault: 'none'
+        };
+
+        // ================= VARIÁVEIS 3D =================
+        let scene3D, camera3D, renderer3D, dfuGroup, plantGroup;
+        const valveAssemblies3D = {};
+        const clickableMeshes3D = [];
+        let trapMesh3D, gasketLeakMesh3D;
+        let gasketLeakParticles3D = [];
+        let flowParticles3D = [];
+        let drainUpParticles3D = [];
+        let drainDownParticles3D = [];
+
+        // Câmera Orbital + Pan
+        let camTheta = 0.08;
+        let camPhi = 1.44;
+        let camRadius = 5.4;
+        const camTarget = { x: -1.15, y: 1.55, z: 0.45 };
+        let isDragging = false;
+        let isPanning = false;
+        let dragMoved = false;
+        let prevMouse = { x: 0, y: 0 };
+
+        function setCameraPreset(preset) {
+            if (preset === 'dfu') {
+                camTheta = 0.08;
+                camPhi = 1.44;
+                camRadius = 5.4;
+                camTarget.x = -1.15;
+                camTarget.y = 1.55;
+                camTarget.z = 0.45;
+            } else if (preset === 'plant') {
+                camTheta = 0.05;
+                camPhi = 1.48;
+                camRadius = 11.2;
+                camTarget.x = 0.2;
+                camTarget.y = 2.7;
+                camTarget.z = 0.0;
+            } else if (preset === 'side') {
+                camTheta = 1.15;
+                camPhi = 1.42;
+                camRadius = 5.8;
+                camTarget.x = -1.15;
+                camTarget.y = 1.55;
+                camTarget.z = 0.45;
+            }
+            updateCamera3D();
+        }
+
+        function zoomCamera(delta) {
+            camRadius = Math.max(2.6, Math.min(16.0, camRadius + delta));
+            updateCamera3D();
+        }
+
+        function panCamera(dx, dy) {
+            camTarget.x = Math.max(-4.5, Math.min(4.5, camTarget.x + dx));
+            camTarget.y = Math.max(0.5, Math.min(5.5, camTarget.y + dy));
+            updateCamera3D();
+        }
+
+        function updateCamera3D() {
+            if (!camera3D) return;
+            camera3D.position.x = camTarget.x + camRadius * Math.sin(camPhi) * Math.sin(camTheta);
+            camera3D.position.y = camTarget.y + camRadius * Math.cos(camPhi);
+            camera3D.position.z = camTarget.z + camRadius * Math.sin(camPhi) * Math.cos(camTheta);
+            camera3D.lookAt(camTarget.x, camTarget.y, camTarget.z);
+        }
+
+        // ================= CONSTRUÇÃO DA CENA 3D =================
+        function createBlockWallTexture(baseHex, mortarHex) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = baseHex;
+            ctx.fillRect(0, 0, 256, 256);
+
+            // Granulação sutil de bloco de concreto
+            for (let i = 0; i < 1800; i++) {
+                ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.04)';
+                ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+            }
+
+            // Juntas de argamassa
+            ctx.strokeStyle = mortarHex;
+            ctx.lineWidth = 3;
+            const rows = 4;
+            const cols = 2;
+            const rowH = 256 / rows;
+            const colW = 256 / cols;
+            for (let r = 0; r < rows; r++) {
+                const y = r * rowH;
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(256, y);
+                ctx.stroke();
+                const offset = (r % 2) * (colW / 2);
+                for (let c = 0; c <= cols; c++) {
+                    const x = (c * colW + offset) % 256;
+                    ctx.beginPath();
+                    ctx.moveTo(x, y);
+                    ctx.lineTo(x, y + rowH);
+                    ctx.stroke();
+                }
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            return tex;
+        }
+
+        function createSafetySignTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 180;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(0, 0, 256, 180);
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 6;
+            ctx.strokeRect(3, 3, 250, 174);
+
+            // Faixa verde SEGURANÇA
+            ctx.fillStyle = '#15803d';
+            ctx.fillRect(14, 14, 228, 42);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 24px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('SEGURANÇA', 128, 43);
+
+            // Texto de aviso
+            ctx.fillStyle = '#dc2626';
+            ctx.font = 'bold 18px sans-serif';
+            ctx.fillText('PROIBIDO', 100, 86);
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 16px sans-serif';
+            ctx.fillText('MEXER NAS', 100, 112);
+            ctx.fillText('VÁLVULAS', 100, 136);
+
+            // Ícone circular proibido
+            ctx.strokeStyle = '#dc2626';
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.arc(198, 112, 28, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(178, 92);
+            ctx.lineTo(218, 132);
+            ctx.stroke();
+
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        function createFloorTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(0, 0, 256, 256);
+            for (let i = 0; i < 2500; i++) {
+                ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.06)';
+                ctx.fillRect(Math.random() * 256, Math.random() * 256, 3, 3);
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(6, 3);
+            return tex;
+        }
+
+        function init3DModel() {
+            const container = document.getElementById('canvas3d-wrapper');
+            if (!container || typeof THREE === 'undefined') return;
+
+            const width = container.clientWidth || 500;
+            const height = container.clientHeight || 420;
+
+            scene3D = new THREE.Scene();
+            scene3D.background = new THREE.Color(0x090d16);
+            scene3D.fog = new THREE.FogExp2(0x090d16, 0.032);
+
+            camera3D = new THREE.PerspectiveCamera(40, width / height, 0.1, 100);
+            updateCamera3D();
+
+            renderer3D = new THREE.WebGLRenderer({ antialias: true });
+            renderer3D.setSize(width, height);
+            renderer3D.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer3D.shadowMap.enabled = true;
+            renderer3D.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer3D.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer3D.toneMappingExposure = 1.12;
+            container.appendChild(renderer3D.domElement);
+
+            // Iluminação Realista de Estúdio / Planta
+            const hemiLight = new THREE.HemisphereLight(0xe2e8f0, 0x1e293b, 0.75);
+            scene3D.add(hemiLight);
+
+            const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
+            keyLight.position.set(4.5, 8.5, 7.5);
+            keyLight.castShadow = true;
+            keyLight.shadow.mapSize.width = 1024;
+            keyLight.shadow.mapSize.height = 1024;
+            keyLight.shadow.camera.near = 1;
+            keyLight.shadow.camera.far = 25;
+            scene3D.add(keyLight);
+
+            const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.55);
+            fillLight.position.set(-5.5, 3.0, 4.5);
+            scene3D.add(fillLight);
+
+            const backLight = new THREE.DirectionalLight(0xf8fafc, 0.45);
+            backLight.position.set(0, 4.0, -5.0);
+            scene3D.add(backLight);
+
+            // Ambiente da Instalação Real (conforme foto)
+            buildIndustrialPlant();
+
+            // Grupo do DFU Elevado do Chão
+            dfuGroup = new THREE.Group();
+            dfuGroup.position.set(-1.15, 1.55, 0.45);
+            scene3D.add(dfuGroup);
+
+            // Materiais Metálicos Realistas
+            const matCastInox = new THREE.MeshStandardMaterial({
+                color: 0xa6b0bc,
+                metalness: 0.72,
+                roughness: 0.38
+            });
+            const matMachinedInox = new THREE.MeshStandardMaterial({
+                color: 0xd8e0e8,
+                metalness: 0.88,
+                roughness: 0.18
+            });
+            const matDarkSteel = new THREE.MeshStandardMaterial({
+                color: 0x3b4452,
+                metalness: 0.82,
+                roughness: 0.34
+            });
+            const matAluminum = new THREE.MeshStandardMaterial({
+                color: 0xd1d9e2,
+                metalness: 0.76,
+                roughness: 0.26
+            });
+
+            // 1. CORPO MICROFUNDIDO OCTOGONAL DO DFU
+            const coreOctagon = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.56, 0.56, 0.48, 8),
+                matCastInox
+            );
+            coreOctagon.rotation.x = Math.PI / 2;
+            coreOctagon.rotation.y = Math.PI / 8;
+            coreOctagon.castShadow = true;
+            coreOctagon.receiveShadow = true;
+            dfuGroup.add(coreOctagon);
+
+            // Cubo interno de reforço fundido
+            const coreInner = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.76, 0.44), matCastInox);
+            coreInner.castShadow = true;
+            dfuGroup.add(coreInner);
+
+            // 4 Alojamentos Cilíndricos Escalonados em X a 45° (para pistões e lanternas)
+            [Math.PI / 4, (3 * Math.PI) / 4, -(Math.PI / 4), -(3 * Math.PI) / 4].forEach(ang => {
+                const chamberGroup = new THREE.Group();
+                chamberGroup.rotation.z = ang - Math.PI / 2;
+
+                const baseStep = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.23, 0.32, 24), matCastInox);
+                baseStep.position.y = 0.42;
+                baseStep.castShadow = true;
+                chamberGroup.add(baseStep);
+
+                const collarRing = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.12, 24), matMachinedInox);
+                collarRing.position.y = 0.56;
+                chamberGroup.add(collarRing);
+
+                dfuGroup.add(chamberGroup);
+            });
+
+            // 4 Orelhas Circulares de Fixação em Parede/Suporte (nos eixos ortogonais)
+            [0, Math.PI / 2, Math.PI, -Math.PI / 2].forEach((ang, i) => {
+                if (i === 1 || i === 3) return; // Eixo horizontal ocupado pelas conexões roscadas
+                const lug = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.24, 18), matCastInox);
+                lug.rotation.x = Math.PI / 2;
+                lug.position.set(Math.cos(ang) * 0.52, Math.sin(ang) * 0.52, -0.05);
+                dfuGroup.add(lug);
+
+                const lugHole = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.25, 14), matDarkSteel);
+                lugHole.rotation.x = Math.PI / 2;
+                lugHole.position.copy(lug.position);
+                dfuGroup.add(lugHole);
+            });
+
+            // Bocais Roscados Sextavados de Entrada (Direita) e Saída (Esquerda)
+            [-1, 1].forEach(side => {
+                const portNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.22, 0.28, 20), matCastInox);
+                portNeck.rotation.z = Math.PI / 2;
+                portNeck.position.set(side * 0.56, 0, 0);
+                dfuGroup.add(portNeck);
+
+                const hexUnion = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.16, 6), matMachinedInox);
+                hexUnion.rotation.z = Math.PI / 2;
+                hexUnion.position.set(side * 0.72, 0, 0);
+                dfuGroup.add(hexUnion);
+            });
+
+            // 2. FACE DE CONEXÃO UNIVERSAL FRONTAL + PRISIONEIROS + PURGADOR SÉRIE U
+            const uPad = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.29, 0.12, 28), matMachinedInox);
+            uPad.rotation.x = Math.PI / 2;
+            uPad.position.z = 0.27;
+            dfuGroup.add(uPad);
+
+            // 2 Prisioneiros Roscados de Fixação do Purgador (Item 13 - ASTM A 193 B7)
+            [-0.22, 0.22].forEach(sx => {
+                const stud = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.36, 12), matDarkSteel);
+                stud.rotation.x = Math.PI / 2;
+                stud.position.set(sx, 0, 0.38);
+                dfuGroup.add(stud);
+
+                const nut = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.05, 6), matMachinedInox);
+                nut.rotation.x = Math.PI / 2;
+                nut.position.set(sx, 0, 0.50);
+                dfuGroup.add(nut);
+            });
+
+            // Purgador Série U Detalhado (Conector Universal + Corpo Termodinâmico/Boia)
+            const trapGroup = new THREE.Group();
+            trapGroup.position.z = 0.34;
+            dfuGroup.add(trapGroup);
+
+            const trapConnector = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.26, 0.22), matMachinedInox);
+            trapConnector.position.z = 0.11;
+            trapConnector.castShadow = true;
+            trapGroup.add(trapConnector);
+
+            const matTrapBody = new THREE.MeshStandardMaterial({ color: 0x10b981, metalness: 0.65, roughness: 0.28 });
+            trapMesh3D = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.19, 0.44, 28), matTrapBody);
+            trapMesh3D.rotation.x = Math.PI / 2;
+            trapMesh3D.position.z = 0.42;
+            trapMesh3D.castShadow = true;
+            trapGroup.add(trapMesh3D);
+
+            const trapCap = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.21, 0.10, 24), matMachinedInox);
+            trapCap.rotation.x = Math.PI / 2;
+            trapCap.position.z = 0.68;
+            trapGroup.add(trapCap);
+
+            // Efeito de vazamento na gaxeta (Bloqueio Montante - superior direito)
+            gasketLeakMesh3D = new THREE.Mesh(
+                new THREE.SphereGeometry(0.28, 16, 16),
+                new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.0 })
+            );
+            gasketLeakMesh3D.position.set(0.56, 0.56, 0.0);
+            dfuGroup.add(gasketLeakMesh3D);
+
+            // Partículas de jato de vapor/condensado escapando do castelo (Falha 3)
+            const leakPGeo = new THREE.SphereGeometry(0.055, 10, 10);
+            for (let i = 0; i < 16; i++) {
+                const lp = new THREE.Mesh(
+                    leakPGeo,
+                    new THREE.MeshBasicMaterial({ color: 0xfb7185, transparent: true, opacity: 0.85 })
+                );
+                lp.userData = {
+                    progress: i / 16,
+                    angleOffset: (Math.random() - 0.5) * 0.9,
+                    zOffset: (Math.random() - 0.5) * 0.35
+                };
+                lp.visible = false;
+                dfuGroup.add(lp);
+                gasketLeakParticles3D.push(lp);
+            }
+
+            // 3. OS 4 CONJUNTOS DE CASTELO, FLANGE E VOLANTES (Azuis = Bloqueios | Vermelhos = Drenos)
+            createValveAssembly('blockUp', 0x1d4ed8, 1, 1, 'Bloqueio à Montante');
+            createValveAssembly('blockDown', 0x1d4ed8, -1, 1, 'Bloqueio à Jusante');
+            createValveAssembly('drainUp', 0xdc2626, 1, -1, 'Dreno à Montante');
+            createValveAssembly('drainDown', 0xdc2626, -1, -1, 'Dreno à Jusante');
+
+            // 4. TUBOS DE DRENO INFERIORES EM AÇO INOX (Longo E e Curto F) com curvas reais
+            buildDrainPipe(0.08, -0.22, 0.96, matMachinedInox);  // Tubo Longo (E)
+            buildDrainPipe(-0.08, -0.32, 0.80, matMachinedInox); // Tubo Curto (F)
+
+            // 5. TUBULAÇÃO DE PROCESSO COM REVESTIMENTO DE ALUMÍNIO E VÁLVULAS DE LINHA
+            // Entrada à Direita (descendo do barrilete)
+            const inletPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.25, 20), matDarkSteel);
+            inletPipe.rotation.z = Math.PI / 2;
+            inletPipe.position.set(1.32, 0, 0);
+            dfuGroup.add(inletPipe);
+
+            const elbowRight = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.14, 16, 24, Math.PI / 2), matAluminum);
+            elbowRight.position.set(1.94, 0.24, 0);
+            elbowRight.rotation.z = -Math.PI / 2;
+            dfuGroup.add(elbowRight);
+
+            const riserRight = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 1.75, 24), matAluminum);
+            riserRight.position.set(2.18, 1.12, 0);
+            riserRight.castShadow = true;
+            dfuGroup.add(riserRight);
+
+            // Saída à Esquerda (indo para linha de retorno)
+            const outletPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.32, 20), matDarkSteel);
+            outletPipe.rotation.z = Math.PI / 2;
+            outletPipe.position.set(-1.36, 0, 0);
+            dfuGroup.add(outletPipe);
+
+            const elbowLeft = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.14, 16, 24, Math.PI / 2), matAluminum);
+            elbowLeft.position.set(-2.02, 0.24, 0);
+            elbowLeft.rotation.z = Math.PI;
+            dfuGroup.add(elbowLeft);
+
+            const riserLeft = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 3.6, 24), matAluminum);
+            riserLeft.position.set(-2.26, 2.05, 0);
+            riserLeft.castShadow = true;
+            dfuGroup.add(riserLeft);
+
+            // Partículas de Fluxo na Linha Horizontal e Drenos
+            const pGeo = new THREE.SphereGeometry(0.05, 10, 10);
+            for (let i = 0; i < 20; i++) {
+                const pMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+                const p = new THREE.Mesh(pGeo, pMat);
+                p.userData = { progress: i / 20 };
+                dfuGroup.add(p);
+                flowParticles3D.push(p);
+            }
+
+            const dGeo = new THREE.SphereGeometry(0.042, 8, 8);
+            for (let i = 0; i < 8; i++) {
+                const pU = new THREE.Mesh(dGeo, new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+                pU.userData = { progress: i / 8 };
+                pU.visible = false;
+                dfuGroup.add(pU);
+                drainUpParticles3D.push(pU);
+
+                const pD = new THREE.Mesh(dGeo, new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+                pD.userData = { progress: i / 8 };
+                pD.visible = false;
+                dfuGroup.add(pD);
+                drainDownParticles3D.push(pD);
+            }
+
+            setup3DInteractions(container);
+            window.addEventListener('resize', onResize3D);
+            animate3D();
+        }
+
+        function buildDrainPipe(xPos, zPos, dropLength, mat) {
+            // Conexão sextavada traseira
+            const fitting = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.08, 6), mat);
+            fitting.rotation.x = Math.PI / 2;
+            fitting.position.set(xPos, -0.18, -0.24);
+            dfuGroup.add(fitting);
+
+            // Curva para baixo
+            const curve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(xPos, -0.18, -0.24),
+                new THREE.Vector3(xPos, -0.22, zPos),
+                new THREE.Vector3(xPos, -0.34, zPos),
+                new THREE.Vector3(xPos, -0.34 - dropLength, zPos)
+            ]);
+            const tubeGeo = new THREE.TubeGeometry(curve, 20, 0.032, 12, false);
+            const tubeMesh = new THREE.Mesh(tubeGeo, mat);
+            tubeMesh.castShadow = true;
+            dfuGroup.add(tubeMesh);
+        }
+
+        function buildIndustrialPlant() {
+            plantGroup = new THREE.Group();
+            scene3D.add(plantGroup);
+
+            // Parede com Textura de Blocos Pintados (Base Azul + Topo Branco)
+            const blueTex = createBlockWallTexture('#1e3a8a', '#172554');
+            blueTex.repeat.set(6, 2);
+            const wallBlue = new THREE.Mesh(
+                new THREE.PlaneGeometry(14, 2.6),
+                new THREE.MeshStandardMaterial({ map: blueTex, roughness: 0.85 })
+            );
+            wallBlue.position.set(0, 1.3, -0.45);
+            wallBlue.receiveShadow = true;
+            plantGroup.add(wallBlue);
+
+            const whiteTex = createBlockWallTexture('#e2e8f0', '#cbd5e1');
+            whiteTex.repeat.set(6, 3);
+            const wallWhite = new THREE.Mesh(
+                new THREE.PlaneGeometry(14, 4.2),
+                new THREE.MeshStandardMaterial({ map: whiteTex, roughness: 0.88 })
+            );
+            wallWhite.position.set(0, 4.7, -0.45);
+            wallWhite.receiveShadow = true;
+            plantGroup.add(wallWhite);
+
+            // Piso Industrial com Textura
+            const floor = new THREE.Mesh(
+                new THREE.PlaneGeometry(14, 6),
+                new THREE.MeshStandardMaterial({ map: createFloorTexture(), roughness: 0.55, metalness: 0.15 })
+            );
+            floor.rotation.x = -Math.PI / 2;
+            floor.position.set(0, 0, 2.0);
+            floor.receiveShadow = true;
+            plantGroup.add(floor);
+
+            // Pórtico Metálico Azul + Vigas Horizontais + Sapatas de Concreto
+            const frameMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, metalness: 0.55, roughness: 0.35 });
+            [-2.2, 3.1].forEach(px => {
+                const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 6.2, 0.22), frameMat);
+                post.position.set(px, 3.1, -0.2);
+                post.castShadow = true;
+                plantGroup.add(post);
+
+                const plinth = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.65, 0.35, 0.65),
+                    new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 })
+                );
+                plinth.position.set(px, 0.175, -0.15);
+                plinth.receiveShadow = true;
+                plantGroup.add(plinth);
+            });
+
+            // Travessa horizontal metálica atrás do barrilete
+            const crossBeam = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.16, 0.16), frameMat);
+            crossBeam.position.set(0.45, 3.15, -0.2);
+            plantGroup.add(crossBeam);
+
+            // Base de Apoio à Esquerda (sem interferir nos volantes vermelhos)
+            const pipeSupport = new THREE.Mesh(
+                new THREE.BoxGeometry(0.75, 0.95, 0.65),
+                new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 })
+            );
+            pipeSupport.position.set(-2.95, 0.475, 0.45);
+            pipeSupport.receiveShadow = true;
+            plantGroup.add(pipeSupport);
+
+            // Barrilete Coletor Superior em Alumínio com Tampas Cônicas
+            const alumMat = new THREE.MeshStandardMaterial({ color: 0xd1d9e2, metalness: 0.78, roughness: 0.24 });
+            const header = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 4.8, 28), alumMat);
+            header.rotation.z = Math.PI / 2;
+            header.position.set(0.6, 3.6, 0.25);
+            header.castShadow = true;
+            plantGroup.add(header);
+
+            // Manômetro no lado esquerdo do barrilete
+            const gaugeStem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.45, 12), frameMat);
+            gaugeStem.position.set(-1.95, 4.05, 0.25);
+            plantGroup.add(gaugeStem);
+
+            const gaugeDial = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.18, 0.18, 0.07, 24),
+                new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.3, roughness: 0.2 })
+            );
+            gaugeDial.rotation.x = Math.PI / 2;
+            gaugeDial.position.set(-1.95, 4.35, 0.25);
+            plantGroup.add(gaugeDial);
+
+            // 4 Ramais Verticais com Derivação em Y
+            [-0.7, 0.6, 1.9, 3.2].forEach((rx, idx) => {
+                const riser = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 2.3, 20), alumMat);
+                riser.position.set(rx, 5.3, 0.25);
+                plantGroup.add(riser);
+
+                if (idx < 3) {
+                    const yLeft = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.65, 16), alumMat);
+                    yLeft.position.set(rx - 0.16, 4.15, 0.25);
+                    yLeft.rotation.z = -0.35;
+                    plantGroup.add(yLeft);
+
+                    const yRight = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.65, 16), alumMat);
+                    yRight.position.set(rx + 0.16, 4.15, 0.25);
+                    yRight.rotation.z = 0.35;
+                    plantGroup.add(yRight);
+                }
+            });
+
+            // Placas de Segurança com Textura Real
+            const signTex = createSafetySignTexture();
+            const signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.35 });
+            [-0.7, 0.6, 1.9].forEach(sx => {
+                const sign = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.54, 0.03), signMat);
+                sign.position.set(sx, 3.62, 0.59);
+                plantGroup.add(sign);
+            });
+
+            // Coluna Zebrada e Extintor à Direita
+            for (let i = 0; i < 12; i++) {
+                const stripe = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.85, 0.45, 0.85),
+                    new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? 0xeab308 : 0x18181b, roughness: 0.6 })
+                );
+                stripe.position.set(4.1, 0.225 + i * 0.45, 0.15);
+                plantGroup.add(stripe);
+            }
+
+            const ext = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.14, 0.14, 0.68, 20),
+                new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.45, roughness: 0.25 })
+            );
+            ext.position.set(4.1, 2.2, 0.68);
+            plantGroup.add(ext);
+        }
+
+        function createValveAssembly(key, hexColor, dirX, dirY, label) {
+            const pivot = new THREE.Group();
+            pivot.rotation.z = Math.atan2(dirY, dirX) - Math.PI / 2;
+            dfuGroup.add(pivot);
+
+            const matInox = new THREE.MeshStandardMaterial({ color: 0xd0d8e2, metalness: 0.82, roughness: 0.22 });
+            const matBolt = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.88, roughness: 0.18 });
+
+            // Flange de Fixação Retangular (Item 3) + 4 Parafusos Sextavados nos cantos (Item 8)
+            const flange = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.085, 0.42), matInox);
+            flange.position.y = 0.63;
+            flange.castShadow = true;
+            pivot.add(flange);
+
+            [[-0.15, -0.15], [0.15, -0.15], [-0.15, 0.15], [0.15, 0.15]].forEach(([bx, bz]) => {
+                const boltHead = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.04, 6), matBolt);
+                boltHead.position.set(bx, 0.69, bz);
+                pivot.add(boltHead);
+            });
+
+            // Castelo Usinado (Item 2) com colar superior
+            const bonnet = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.115, 0.24, 20), matInox);
+            bonnet.position.y = 0.79;
+            bonnet.castShadow = true;
+            pivot.add(bonnet);
+
+            const bonnetNut = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.05, 6), matBolt);
+            bonnetNut.position.y = 0.91;
+            pivot.add(bonnetNut);
+
+            // Grupo Móvel (Haste Roscada + Volante Ergonômico com 8 Esferas)
+            const wheelGroup = new THREE.Group();
+            wheelGroup.position.y = 0.96;
+            pivot.add(wheelGroup);
+
+            // Haste interna do pistão que sobe/desce junto com o volante
+            const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.26, 16), matBolt);
+            stem.position.y = -0.12;
+            wheelGroup.add(stem);
+
+            // Cubo central e porca superior do volante (Item 7 e 11)
+            const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.07, 18), matInox);
+            wheelGroup.add(hub);
+
+            const topNut = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.05, 6), matBolt);
+            topNut.position.y = 0.055;
+            wheelGroup.add(topNut);
+
+            // Aro Esmaltado do Volante (Azul ou Vermelho)
+            const matWheel = new THREE.MeshStandardMaterial({
+                color: hexColor,
+                metalness: 0.35,
+                roughness: 0.28
+            });
+            const torus = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.042, 16, 36), matWheel);
+            torus.rotation.x = Math.PI / 2;
+            torus.castShadow = true;
+            wheelGroup.add(torus);
+
+            // 4 Raios estruturais do volante conectando o cubo ao aro
+            for (let s = 0; s < 4; s++) {
+                const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.30, 10), matWheel);
+                spoke.rotation.z = Math.PI / 2;
+                spoke.rotation.y = (s * Math.PI) / 2 + Math.PI / 4;
+                spoke.position.set(
+                    Math.cos(spoke.rotation.y) * 0.16,
+                    -0.015,
+                    -Math.sin(spoke.rotation.y) * 0.16
+                );
+                wheelGroup.add(spoke);
+            }
+
+            // 8 Esferas Ergonômicas ao redor do aro (idênticas ao volante real Spirax Sarco)
+            for (let i = 0; i < 8; i++) {
+                const ang = (i / 8) * Math.PI * 2;
+                const knob = new THREE.Mesh(new THREE.SphereGeometry(0.056, 16, 16), matWheel);
+                knob.position.set(Math.cos(ang) * 0.335, 0, Math.sin(ang) * 0.335);
+                knob.castShadow = true;
+                wheelGroup.add(knob);
+            }
+
+            // Hitbox invisível para clique fácil
+            const hitMesh = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.42, 0.42, 0.35, 16),
+                new THREE.MeshBasicMaterial({ visible: false })
+            );
+            hitMesh.userData = { valveKey: key, label: label };
+            wheelGroup.add(hitMesh);
+            clickableMeshes3D.push(hitMesh);
+
+            // Anel luminoso de guia
+            const highlightRing = new THREE.Mesh(
+                new THREE.TorusGeometry(0.42, 0.024, 12, 36),
+                new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.0 })
+            );
+            highlightRing.rotation.x = Math.PI / 2;
+            wheelGroup.add(highlightRing);
+
+            valveAssemblies3D[key] = {
+                wheel: wheelGroup,
+                highlight: highlightRing,
+                highlighted: false,
+                currentTravel: state.valves[key] ? 1.0 : 0.0
+            };
+        }
+
+        function setup3DInteractions(container) {
+            const raycaster = new THREE.Raycaster();
+            const mouse = new THREE.Vector2();
+
+            container.addEventListener('pointerdown', (e) => {
+                isDragging = true;
+                isPanning = (e.button === 2 || e.shiftKey);
+                dragMoved = false;
+                prevMouse = { x: e.clientX, y: e.clientY };
+            });
+
+            container.addEventListener('contextmenu', (e) => e.preventDefault());
+
+            window.addEventListener('pointermove', (e) => {
+                if (!isDragging) return;
+                const dx = e.clientX - prevMouse.x;
+                const dy = e.clientY - prevMouse.y;
+                if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragMoved = true;
+
+                if (isPanning) {
+                    panCamera(-dx * 0.008, dy * 0.008);
+                } else {
+                    camTheta -= dx * 0.008;
+                    camPhi = Math.max(0.35, Math.min(2.6, camPhi - dy * 0.008));
+                    updateCamera3D();
+                }
+                prevMouse = { x: e.clientX, y: e.clientY };
+            });
+
+            window.addEventListener('pointerup', (e) => {
+                if (isDragging && !dragMoved && renderer3D) {
+                    const rect = renderer3D.domElement.getBoundingClientRect();
+                    if (e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) {
+                        mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+                        mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+                        raycaster.setFromCamera(mouse, camera3D);
+                        const hits = raycaster.intersectObjects(clickableMeshes3D);
+                        if (hits.length > 0) {
+                            toggleValve(hits[0].object.userData.valveKey);
+                        }
+                    }
+                }
+                isDragging = false;
+                isPanning = false;
+            });
+
+            container.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                zoomCamera(e.deltaY * 0.004);
+            }, { passive: false });
+        }
+
+        function onResize3D() {
+            const container = document.getElementById('canvas3d-wrapper');
+            if (!container || !renderer3D || !camera3D) return;
+            const w = container.clientWidth;
+            const h = container.clientHeight;
+            camera3D.aspect = w / h;
+            camera3D.updateProjectionMatrix();
+            renderer3D.setSize(w, h);
+        }
+
+        function animate3D() {
+            requestAnimationFrame(animate3D);
+            if (!renderer3D || !scene3D || !camera3D) return;
+
+            const time = performance.now() * 0.005;
+
+            // Animação suave dos 4 volantes (curso fechado <-> aberto)
+            Object.keys(valveAssemblies3D).forEach(key => {
+                const item = valveAssemblies3D[key];
+                const target = state.valves[key] ? 1.0 : 0.0;
+                item.currentTravel += (target - item.currentTravel) * 0.14;
+                item.wheel.position.y = 0.96 + item.currentTravel * 0.16;
+                item.wheel.rotation.y = item.currentTravel * Math.PI * 2.5;
+
+                if (item.highlighted) {
+                    item.highlight.material.opacity = 0.45 + 0.45 * Math.sin(time * 2.5);
+                } else {
+                    item.highlight.material.opacity = 0.0;
+                }
+            });
+
+            // Vazamento na gaxeta (Halo pulsante + jato de partículas no castelo superior direito)
+            const isGasketLeak = (state.fault === 'gasket_leak');
+            if (gasketLeakMesh3D) {
+                gasketLeakMesh3D.material.opacity = isGasketLeak
+                    ? (0.4 + 0.35 * Math.sin(time * 4))
+                    : 0.0;
+                const pulseScale = isGasketLeak ? (0.85 + 0.35 * Math.sin(time * 4)) : 1.0;
+                gasketLeakMesh3D.scale.set(pulseScale, pulseScale, pulseScale);
+            }
+
+            gasketLeakParticles3D.forEach(lp => {
+                lp.visible = isGasketLeak;
+                if (isGasketLeak) {
+                    lp.userData.progress = (lp.userData.progress + 0.022) % 1;
+                    const t = lp.userData.progress;
+                    const baseAngle = Math.PI / 4 + lp.userData.angleOffset * t;
+                    const dist = 0.55 + t * 0.85;
+                    lp.position.set(
+                        Math.cos(baseAngle) * dist,
+                        Math.sin(baseAngle) * dist,
+                        lp.userData.zOffset * t
+                    );
+                    lp.scale.setScalar(0.6 + t * 1.1);
+                    lp.material.opacity = (1 - t) * 0.9;
+                }
+            });
+
+            // Partículas na linha horizontal (Direita -> Esquerda)
+            const v = state.valves;
+            const isFlooded = (state.fault === 'trap_closed');
+            const isLiveSteam = (state.fault === 'trap_open');
+
+            flowParticles3D.forEach(p => {
+                p.userData.progress += 0.006;
+                if (p.userData.progress > 1) p.userData.progress = 0;
+                const t = p.userData.progress;
+
+                // X vai de +1.8 (entrada direita) até -1.9 (saída esquerda)
+                const x = 1.8 - t * 3.7;
+                p.position.set(x, 0, 0);
+
+                if (x > 0.45) {
+                    // Antes do bloqueio montante
+                    p.visible = true;
+                    p.material.color.setHex(isFlooded ? 0xf59e0b : 0x38bdf8);
+                } else if (x <= 0.45 && x > 0) {
+                    // Entre bloqueio montante e purgador
+                    p.visible = v.blockUp;
+                    p.material.color.setHex(isFlooded ? 0xf59e0b : 0x38bdf8);
+                } else if (x <= 0 && x > -0.45) {
+                    // Pós purgador até bloqueio jusante
+                    p.visible = v.blockUp && !isFlooded;
+                    p.material.color.setHex(isLiveSteam ? 0xf43f5e : 0x38bdf8);
+                } else {
+                    // Linha de retorno
+                    p.visible = v.blockUp && !isFlooded && v.blockDown;
+                    p.material.color.setHex(isLiveSteam ? 0xf43f5e : 0x38bdf8);
+                }
+            });
+
+            // Partículas nos tubos de dreno inferiores
+            drainUpParticles3D.forEach(p => {
+                p.visible = v.drainUp;
+                if (p.visible) {
+                    p.userData.progress = (p.userData.progress + 0.015) % 1;
+                    p.position.set(0.06, -0.45 - p.userData.progress * 0.95, -0.25);
+                    p.material.color.setHex(0x38bdf8);
+                }
+            });
+
+            const drainDownFlow = v.blockUp && !isFlooded && v.drainDown;
+            drainDownParticles3D.forEach(p => {
+                p.visible = drainDownFlow;
+                if (p.visible) {
+                    p.userData.progress = (p.userData.progress + 0.015) % 1;
+                    p.position.set(-0.08, -0.45 - p.userData.progress * 0.80, -0.35);
+                    p.material.color.setHex(isLiveSteam ? 0xf43f5e : 0x38bdf8);
+                }
+            });
+
+            renderer3D.render(scene3D, camera3D);
+        }
+
+        // ================= LÓGICA DO DIAGRAMA P&ID E FALHAS =================
+        function toggleValve(valveKey) {
+            state.valves[valveKey] = !state.valves[valveKey];
+            updateSimulation();
+        }
+
+        function setMode(mode) {
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                btn.className = 'mode-btn px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-700 bg-slate-800/80 hover:bg-slate-800 text-slate-300 transition';
+            });
+            const activeBtn = document.getElementById(`btn-mode-${mode}`);
+            if (activeBtn) {
+                activeBtn.className = 'mode-btn px-3 py-1.5 rounded-lg text-xs font-medium border bg-blue-600 border-blue-500 text-white shadow transition';
+            }
+
+            if (mode === 'normal') {
+                state.valves = { blockUp: true, blockDown: true, drainUp: false, drainDown: false };
+            } else if (mode === 'flood_test') {
+                state.valves = { blockUp: false, blockDown: true, drainUp: true, drainDown: false };
+            } else if (mode === 'leak_test') {
+                state.valves = { blockUp: true, blockDown: false, drainUp: false, drainDown: true };
+            } else if (mode === 'maintenance') {
+                state.valves = { blockUp: false, blockDown: false, drainUp: false, drainDown: false };
+            }
+
+            updateSimulation();
+        }
+
+        function injectFault(faultType) {
+            state.fault = faultType;
+
+            document.querySelectorAll('.fault-btn').forEach(btn => {
+                btn.classList.remove('border-rose-500', 'bg-rose-950/30');
+                btn.classList.add('border-slate-800', 'bg-slate-950');
+            });
+
+            if (faultType !== 'none') {
+                const activeFaultBtn = document.getElementById(`fault-btn-${faultType}`);
+                if (activeFaultBtn) {
+                    activeFaultBtn.classList.remove('border-slate-800', 'bg-slate-950');
+                    activeFaultBtn.classList.add('border-rose-500', 'bg-rose-950/30');
+                }
+            }
+
+            if (faultType === 'trap_closed' || faultType === 'trap_open' || faultType === 'gasket_leak') {
+                state.valves = { blockUp: true, blockDown: true, drainUp: false, drainDown: false };
+            } else if (faultType === 'drain_forgotten') {
+                state.valves = { blockUp: true, blockDown: true, drainUp: false, drainDown: true };
+            }
+
+            updateSimulation();
+        }
+
+        function setPipeStyle(id, active, color, animated) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.setAttribute('stroke', active ? color : 'transparent');
+            if (animated && active) {
+                el.classList.add('pipe-flow');
+            } else {
+                el.classList.remove('pipe-flow');
+            }
+        }
+
+        function updateSimulation() {
+            const v = state.valves;
+            const f = state.fault;
+
+            // Atualiza volantes SVG
+            ['blockUp', 'blockDown', 'drainUp', 'drainDown'].forEach(key => {
+                const isOpen = v[key];
+                const txt = document.getElementById(`status-txt-${key}`);
+                const wheel = document.getElementById(`wheel-${key}`);
+
+                if (txt) {
+                    txt.textContent = isOpen ? '● ABERTA' : '● FECHADA';
+                    txt.setAttribute('fill', isOpen ? '#10b981' : '#ef4444');
+                }
+                if (wheel) {
+                    if (key.startsWith('block')) {
+                        wheel.setAttribute('transform', isOpen ? 'translate(0, -38)' : 'translate(0, -29)');
+                    } else {
+                        wheel.setAttribute('transform', isOpen ? 'translate(-36, 0)' : 'translate(-27, 0)');
+                    }
+                }
+            });
+
+            // Atualiza fluxos SVG
+            const isFlooded = (f === 'trap_closed');
+            const isLiveSteam = (f === 'trap_open');
+
+            const cCond = '#38bdf8';
+            const cRet = '#f59e0b';
+            const cSteam = '#f43f5e';
+
+            setPipeStyle('flow-inlet', true, isFlooded ? cRet : cCond, !isFlooded || v.drainUp);
+            setPipeStyle('flow-drain-up', v.drainUp, cCond, true);
+            setPipeStyle('flow-pre-trap', v.blockUp, isFlooded ? cRet : cCond, v.blockUp && !isFlooded);
+
+            const trapPasses = v.blockUp && !isFlooded;
+            const postColor = isLiveSteam ? cSteam : cCond;
+            setPipeStyle('flow-post-trap', trapPasses, postColor, trapPasses && (v.blockDown || v.drainDown));
+            setPipeStyle('flow-outlet', trapPasses && v.blockDown, postColor, trapPasses && v.blockDown);
+            setPipeStyle('flow-drain-down', trapPasses && v.drainDown, postColor, trapPasses && v.drainDown);
+
+            const plumeUp = document.getElementById('plume-up');
+            const plumeDown = document.getElementById('plume-down');
+            if (plumeUp) plumeUp.setAttribute('opacity', v.drainUp ? '1' : '0');
+            if (plumeDown) {
+                plumeDown.setAttribute('opacity', (trapPasses && v.drainDown) ? '1' : '0');
+                plumeDown.querySelectorAll('circle').forEach(c => {
+                    c.setAttribute('fill', isLiveSteam ? cSteam : cCond);
+                });
+            }
+
+            const gasketFx = document.getElementById('gasket-leak-fx');
+            if (gasketFx) gasketFx.setAttribute('opacity', f === 'gasket_leak' ? '1' : '0');
+
+            // Atualiza Purgador SVG
+            const trapRing = document.getElementById('trap-status-ring');
+            const trapSub = document.getElementById('trap-sublabel');
+            if (!v.blockUp && !v.blockDown) {
+                trapRing.setAttribute('stroke', '#64748b');
+                trapSub.textContent = 'ISOLADO / MANUT.';
+                trapSub.setAttribute('fill', '#94a3b8');
+            } else if (isFlooded) {
+                trapRing.setAttribute('stroke', '#f59e0b');
+                trapSub.textContent = 'TRAVADO FECHADO';
+                trapSub.setAttribute('fill', '#f59e0b');
+            } else if (isLiveSteam) {
+                trapRing.setAttribute('stroke', '#f43f5e');
+                trapSub.textContent = 'VAZANDO VAPOR';
+                trapSub.setAttribute('fill', '#f43f5e');
+            } else {
+                trapRing.setAttribute('stroke', '#10b981');
+                trapSub.textContent = 'CICLANDO OK';
+                trapSub.setAttribute('fill', '#10b981');
+            }
+
+            updateUIAlertsAndGuides(v, f);
+        }
+
+        function updateUIAlertsAndGuides(v, f) {
+            Object.keys(valveAssemblies3D).forEach(k => {
+                valveAssemblies3D[k].highlighted = false;
+            });
+
+            const guide = document.getElementById('actionGuide3D');
+            const banner = document.getElementById('globalStatusBanner');
+            const dot = document.getElementById('globalStatusDot');
+            const bannerTxt = document.getElementById('globalStatusText');
+            const diagText = document.getElementById('diagText');
+
+            if (f !== 'none') {
+                banner.className = 'flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-rose-950/80 border border-rose-600 text-rose-200 text-xs font-semibold';
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping';
+
+                if (f === 'trap_closed') {
+                    bannerTxt.textContent = 'ALERTA: ALAGAMENTO (PURGADOR TRAVADO FECHADO)';
+                    diagText.textContent = 'Condensado represado a montante. Feche o Bloqueio Montante (Azul) e abra o Dreno Montante (Vermelho) para aliviar pelo tubo longo (E).';
+                    if (valveAssemblies3D.blockUp) valveAssemblies3D.blockUp.highlighted = true;
+                    if (valveAssemblies3D.drainUp) valveAssemblies3D.drainUp.highlighted = true;
+                    guide.innerHTML = `<span class="px-2 py-0.5 rounded bg-amber-500 text-slate-950 font-bold text-[10px] shadow">CORREÇÃO: Fechar Bloqueio Montante (Azul) + Abrir Dreno Montante (Vermelho)</span>`;
+                } else if (f === 'trap_open') {
+                    bannerTxt.textContent = 'ALERTA: PASSAGEM DE VAPOR VIVO';
+                    diagText.textContent = 'Purgador falhou aberto. Feche o Bloqueio Jusante (Azul) e abra o Dreno Jusante (Vermelho) para confirmar o vazamento de vapor pelo tubo curto (F).';
+                    if (valveAssemblies3D.blockDown) valveAssemblies3D.blockDown.highlighted = true;
+                    if (valveAssemblies3D.drainDown) valveAssemblies3D.drainDown.highlighted = true;
+                    guide.innerHTML = `<span class="px-2 py-0.5 rounded bg-rose-500 text-white font-bold text-[10px] shadow">TESTE: Fechar Bloqueio Jusante (Azul) + Abrir Dreno Jusante (Vermelho)</span>`;
+                } else if (f === 'gasket_leak') {
+                    bannerTxt.textContent = 'FALHA: VAZAMENTO NA GAXETA DO PISTÃO';
+                    diagText.textContent = 'Vazamento externo no castelo do bloqueio à montante. Reaperte os parafusos do castelo ou substitua o conjunto de juntas.';
+                    if (valveAssemblies3D.blockUp) valveAssemblies3D.blockUp.highlighted = true;
+                    guide.innerHTML = `<span class="px-2 py-0.5 rounded bg-rose-500 text-white font-bold text-[10px] shadow">INTERVENÇÃO: Bloqueio à Montante Azul (Castelo / Gaxeta)</span>`;
+                } else if (f === 'drain_forgotten') {
+                    bannerTxt.textContent = 'ALERTA: DRENO À JUSANTE ESQUECIDO ABERTO';
+                    diagText.textContent = 'Descarga atmosférica contínua pelo tubo curto (F). Feche o volante vermelho inferior (Dreno à Jusante).';
+                    if (valveAssemblies3D.drainDown) valveAssemblies3D.drainDown.highlighted = true;
+                    guide.innerHTML = `<span class="px-2 py-0.5 rounded bg-amber-500 text-slate-950 font-bold text-[10px] shadow">AÇÃO: Fechar Dreno à Jusante (Volante Vermelho Inferior)</span>`;
+                }
+            } else {
+                diagText.textContent = 'Nenhuma falha ativa. Válvulas tipo pistão e purgador Série U operando normalmente.';
+
+                if (v.blockUp && v.blockDown && !v.drainUp && !v.drainDown) {
+                    banner.className = 'flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-emerald-950/60 border border-emerald-700/60 text-emerald-300 text-xs font-semibold';
+                    dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse';
+                    bannerTxt.textContent = 'MODO 1: OPERAÇÃO NORMAL';
+                    if (valveAssemblies3D.blockUp) valveAssemblies3D.blockUp.highlighted = true;
+                    if (valveAssemblies3D.blockDown) valveAssemblies3D.blockDown.highlighted = true;
+                    guide.innerHTML = `<span class="px-2 py-0.5 rounded bg-emerald-600 text-white font-bold text-[10px] shadow">OPERAÇÃO NORMAL: 2 Azuis ABERTOS • 2 Vermelhos FECHADOS</span>`;
+                } else if (!v.blockUp && v.drainUp && !v.drainDown) {
+                    banner.className = 'flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-sky-950/70 border border-sky-600 text-sky-200 text-xs font-semibold';
+                    dot.className = 'w-2.5 h-2.5 rounded-full bg-sky-400 animate-pulse';
+                    bannerTxt.textContent = 'MODO 2: TESTE DE ALAGAMENTO';
+                    if (valveAssemblies3D.blockUp) valveAssemblies3D.blockUp.highlighted = true;
+                    if (valveAssemblies3D.drainUp) valveAssemblies3D.drainUp.highlighted = true;
+                    guide.innerHTML = `<span class="px-2 py-0.5 rounded bg-blue-600 text-white font-bold text-[10px] shadow">TESTE ALAGAMENTO: Bloqueio Azul FECHADO • Dreno Vermelho ABERTO</span>`;
+                } else if (v.blockUp && !v.blockDown && !v.drainUp && v.drainDown) {
+                    banner.className = 'flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-sky-950/70 border border-sky-600 text-sky-200 text-xs font-semibold';
+                    dot.className = 'w-2.5 h-2.5 rounded-full bg-sky-400 animate-pulse';
+                    bannerTxt.textContent = 'MODO 3: TESTE DE VAZAMENTO';
+                    if (valveAssemblies3D.blockDown) valveAssemblies3D.blockDown.highlighted = true;
+                    if (valveAssemblies3D.drainDown) valveAssemblies3D.drainDown.highlighted = true;
+                    guide.innerHTML = `<span class="px-2 py-0.5 rounded bg-blue-600 text-white font-bold text-[10px] shadow">TESTE VAZAMENTO: Bloqueio Azul FECHADO • Dreno Vermelho ABERTO</span>`;
+                } else if (!v.blockUp && !v.blockDown && !v.drainUp && !v.drainDown) {
+                    banner.className = 'flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-amber-950/70 border border-amber-600 text-amber-200 text-xs font-semibold';
+                    dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+                    bannerTxt.textContent = 'MODO 4: BLOQUEIO MANUTENÇÃO';
+                    if (valveAssemblies3D.blockUp) valveAssemblies3D.blockUp.highlighted = true;
+                    if (valveAssemblies3D.blockDown) valveAssemblies3D.blockDown.highlighted = true;
+                    guide.innerHTML = `<span class="px-2 py-0.5 rounded bg-amber-500 text-slate-950 font-bold text-[10px] shadow">BLOQUEIO MANUTENÇÃO: 2 Volantes Azuis FECHADOS</span>`;
+                } else {
+                    banner.className = 'flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-indigo-950/70 border border-indigo-600 text-indigo-200 text-xs font-semibold';
+                    dot.className = 'w-2.5 h-2.5 rounded-full bg-indigo-400';
+                    bannerTxt.textContent = 'MANOBRA MANUAL CUSTOMIZADA';
+                    guide.innerHTML = `<span class="px-2 py-0.5 rounded bg-indigo-600 text-white font-bold text-[10px] shadow">MANOBRA MANUAL ATIVA</span>`;
+                }
+            }
+        }
+
+        window.onload = function() {
+            init3DModel();
+            updateSimulation();
+        };
+    </script>
+</body>
+</html>
